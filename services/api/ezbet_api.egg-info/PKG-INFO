@@ -1,0 +1,11 @@
+Metadata-Version: 2.4
+Name: ezbet-api
+Version: 0.1.0
+Summary: MVP API for ezbet news ingestion and publishing.
+Requires-Python: >=3.9
+Requires-Dist: fastapi==0.115.12
+Requires-Dist: uvicorn[standard]==0.34.2
+Requires-Dist: pydantic==2.11.4
+Requires-Dist: eval-type-backport==0.2.2
+Requires-Dist: psycopg[binary]==3.2.9
+Requires-Dist: psycopg_pool==3.2.6
