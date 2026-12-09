@@ -330,6 +330,37 @@ class PipelinePostgresTests(unittest.TestCase):
         finally:
             other.close_pool()
 
+    def test_paged_feed_counts_in_one_query_and_clamps_past_last_page(self):
+        published = []
+        for index in range(5):
+            raw = self.raw(f'feed-{index}', title=f'Новость ленты номер {index} о матче',
+                           summary=f'Описание события {index}.')
+            self.repo.insert_raw_items([raw])
+            draft = self.draft(raw)
+            self.repo.upsert_draft(draft)
+            published.append(self.repo.publish_draft_to_news(draft, raw))
+        newest_first = [item.id for item in sorted(published, key=lambda item: (item.published_at, item.id), reverse=True)]
+
+        meta = {}
+        first = self.repo.list(limit=2, page=1, page_meta=meta)
+        self.assertEqual(meta, {'total': 5, 'page': 1})
+        self.assertEqual([item.id for item in first], newest_first[:2])
+        self.assertTrue(all(item.article_slug for item in first))
+
+        meta = {}
+        last = self.repo.list(limit=2, page=3, page_meta=meta)
+        self.assertEqual(meta, {'total': 5, 'page': 3})
+        self.assertEqual([item.id for item in last], newest_first[4:])
+
+        meta = {}
+        clamped = self.repo.list(limit=2, page=9, page_meta=meta)
+        self.assertEqual(meta, {'total': 5, 'page': 3})
+        self.assertEqual([item.id for item in clamped], newest_first[4:])
+
+        meta = {}
+        self.assertEqual(self.repo.list('нет такого текста', limit=2, page=2, page_meta=meta), [])
+        self.assertEqual(meta, {'total': 0, 'page': 1})
+
     def test_publication_time_is_real_and_retries_do_not_change_it(self):
         before = datetime.now(timezone.utc)
         raw = self.raw('dates', published_at=before - timedelta(days=2), fetched_at=before - timedelta(hours=3))

@@ -52,8 +52,10 @@ class PublicationRepository:
         page: int | None = None,
         page_meta: dict | None = None,
     ) -> list[NewsItem]:
-        statement = """
+        columns = """
             SELECT n.id, n.title, n.description, n.category, n.published_at, n.source, n.link, n.status, n.visibility, n.ai_reviewed, a.slug, a.updated_at, a.id
+        """
+        statement = """
             FROM news_items n
             LEFT JOIN articles a ON a.news_item_id = n.id
         """
@@ -92,19 +94,32 @@ class PublicationRepository:
             if not guide_only:
                 statement += " AND n.id NOT LIKE %s"
                 params.append("guide:%")
+            page_size = limit or 20
+            # The total rides along as a window count, so one pass over the feed
+            # answers both the page and the pagination metadata.
+            paged = columns + ", count(*) OVER ()" + statement + " ORDER BY n.published_at DESC, n.id DESC LIMIT %s OFFSET %s"
             with self.connect() as connection:
                 with connection.cursor() as cursor:
-                    cursor.execute("SELECT count(*) FROM (" + statement + ") AS feed", tuple(params))
-                    total = cursor.fetchone()[0]
-                    page_size = limit or 20
-                    current_page = min(page, max(1, (total + page_size - 1) // page_size))
-                    cursor.execute(statement + " ORDER BY n.published_at DESC, n.id DESC LIMIT %s OFFSET %s", (*params, page_size, (current_page - 1) * page_size))
+                    cursor.execute(paged, (*params, page_size, (page - 1) * page_size))
                     rows = cursor.fetchall()
+                    current_page = page
+                    if rows:
+                        total = rows[0][-1]
+                    elif page == 1:
+                        total = 0
+                    else:
+                        # Past the last page: clamp to it, as the feed always has.
+                        cursor.execute("SELECT count(*)" + statement, tuple(params))
+                        total = cursor.fetchone()[0]
+                        current_page = max(1, (total + page_size - 1) // page_size)
+                        if total:
+                            cursor.execute(paged, (*params, page_size, (current_page - 1) * page_size))
+                            rows = cursor.fetchall()
             if page_meta is not None:
                 page_meta.update(total=total, page=current_page)
-            return [self._map_news_row(row) for row in rows]
+            return [self._map_news_row(row[:-1]) for row in rows]
 
-        statement += " ORDER BY n.published_at DESC"
+        statement = columns + statement + " ORDER BY n.published_at DESC"
         if limit is not None:
             statement += " LIMIT %s"
             params.append(limit)

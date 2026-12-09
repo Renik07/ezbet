@@ -11,9 +11,11 @@ from .migration_0003 import STATEMENTS as PUBLICATION_DATES
 from .migration_0004 import STATEMENTS as SITEMAP_RANGES
 
 from .migration_0005 import STATEMENTS as NEWS_BUDGET
+from .migration_0006 import STATEMENTS as FEED_ORDER_INDEX
 
 MIGRATIONS = ((1, 'baseline', BASELINE), (2, 'worker_queue', WORKER_QUEUE),
-              (3, 'publication_dates', PUBLICATION_DATES), (4, 'sitemap_ranges', SITEMAP_RANGES), (5, 'news_budget', NEWS_BUDGET))
+              (3, 'publication_dates', PUBLICATION_DATES), (4, 'sitemap_ranges', SITEMAP_RANGES), (5, 'news_budget', NEWS_BUDGET),
+              (6, 'feed_order_index', FEED_ORDER_INDEX))
 MIGRATION_LOCK_KEY = 4815162351
 
 
